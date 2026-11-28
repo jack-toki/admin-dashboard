@@ -7,6 +7,6 @@ export const dynamic = 'force-dynamic';
 
 export default function LoginPage() {
   const session = verifySession(cookies().get('toki_cockpit_session')?.value);
-  if (session || !signInRequired()) redirect('/cockpit');
+  if (session || !signInRequired()) redirect('/');
   return <LoginForm />;
 }

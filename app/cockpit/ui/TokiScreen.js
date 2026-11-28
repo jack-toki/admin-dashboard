@@ -9,6 +9,7 @@ import { AUTOMATION_RANGES } from '../../../lib/automations/range';
 import { DetailDrawer, DetailFields } from './DetailDrawer';
 import { currentTokiMonth, deriveAutoTasks, forecastCellsFromRows, openOutstandingItems } from '../../../lib/planning/autoTasks';
 import { priceZaps, savingsFromZaps } from '../../../lib/automations/savings';
+import { COVERAGE_SNAPSHOT } from '../../../lib/automations/coverage';
 
 const MONTHS = [
   ['01', 'Jan', 'January'], ['02', 'Feb', 'February'], ['03', 'Mar', 'March'], ['04', 'Apr', 'April'],
@@ -537,6 +538,126 @@ function runFields(row) {
   ];
 }
 
+// Coverage snapshot: how many of a client's live Zaps carry the ingest/reporting step.
+// "Missed runs" = the live Zaps that are NOT reporting, so their runs never reach the log.
+const COVERAGE_BY_SLUG = new Map((COVERAGE_SNAPSHOT.clientAccounts || []).map((c) => [c.slug, c]));
+function missedForRow(row) {
+  const cov = row.ingestSlug ? COVERAGE_BY_SLUG.get(row.ingestSlug) : null;
+  if (!cov) return null;
+  return Math.max(0, (cov.on || 0) - (cov.onWithIngest || 0));
+}
+
+function relativeTime(iso) {
+  if (!iso) return 'No runs yet';
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return '—';
+  const secs = Math.max(0, Math.floor((Date.now() - then) / 1000));
+  if (secs < 60) return 'Just now';
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+}
+
+// Compact row used by the Automations cards and table.
+function autoRow(row, savingsByName) {
+  const missed = missedForRow(row);
+  const saved = savingsByName.get(row.name) || { hours: 0, pounds: 0 };
+  return {
+    client: row.name,
+    zaps: row.reportingZapIds,
+    runs: row.runs,
+    missed: missed == null ? '—' : String(missed),
+    latest: relativeTime(row.latest),
+    hours: saved.hours || 0,
+    pounds: saved.pounds || 0,
+  };
+}
+
+function AutoCombo({ data, onOpen }) {
+  const [tip, setTip] = useState(null);
+  const rows = (data || []).filter((row) => (row.pounds || 0) > 0 || (row.hours || 0) > 0);
+  if (!rows.length) return null;
+  const W = 760;
+  const H = 320;
+  const padL = 52;
+  const padR = 52;
+  const padT = 24;
+  const padB = 72;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const maxP = Math.max(1, ...rows.map((row) => row.pounds || 0));
+  const maxH = Math.max(1, ...rows.map((row) => row.hours || 0));
+  const step = plotW / rows.length;
+  const barW = Math.min(46, step * 0.5);
+  const centre = (i) => padL + step * i + step / 2;
+  const yP = (v) => padT + (1 - (v || 0) / maxP) * plotH;
+  const yH = (v) => padT + (1 - (v || 0) / maxH) * plotH;
+  const linePts = rows.map((row, i) => `${centre(i)},${yH(row.hours)}`).join(' ');
+  const shortName = (name) => (name && name.length > 12 ? `${name.slice(0, 11)}…` : name || '');
+  return (
+    <div className="auto-combo">
+      <div className="cl" role="group" aria-label="Series key">
+        <span className="chart-key"><i style={{ background: 'var(--b, #eb4626)' }} /> £ saved</span>
+        <span className="chart-key"><i style={{ background: '#2563eb' }} /> Time saved (h)</span>
+      </div>
+      <div className="chart-plot" onMouseLeave={() => setTip(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Money and time saved by client">
+          <text x={14} y={padT - 8} className="chart-axis">£</text>
+          <text x={W - 14} y={padT - 8} textAnchor="end" className="chart-axis">h</text>
+          {[0, 0.5, 1].map((frac) => {
+            const y = padT + (1 - frac) * plotH;
+            return (
+              <g key={frac}>
+                <line x1={padL} x2={W - padR} y1={y} y2={y} className="chart-grid" />
+                <text x={padL - 8} y={y + 3} textAnchor="end" className="chart-axis">£{Math.round(maxP * frac).toLocaleString('en-GB')}</text>
+                <text x={W - padR + 8} y={y + 3} className="chart-axis">{(maxH * frac).toFixed(1)}</text>
+              </g>
+            );
+          })}
+          {rows.map((row, i) => {
+            const x = centre(i) - barW / 2;
+            const y = yP(row.pounds);
+            return (
+              <g key={row.name}>
+                <rect
+                  x={x}
+                  y={y}
+                  width={barW}
+                  height={Math.max(0, padT + plotH - y)}
+                  rx="4"
+                  fill="var(--b, #eb4626)"
+                  className="chart-hit"
+                  tabIndex="0"
+                  role="button"
+                  aria-label={`${row.name}: £${Math.round(row.pounds)} saved, ${row.hours.toFixed(1)} hours`}
+                  onMouseEnter={(e) => setTip({ x: centre(i), y, name: row.name, pounds: row.pounds, hours: row.hours })}
+                  onMouseMove={(e) => setTip({ x: centre(i), y, name: row.name, pounds: row.pounds, hours: row.hours })}
+                  onFocus={() => setTip({ x: centre(i), y, name: row.name, pounds: row.pounds, hours: row.hours })}
+                  onBlur={() => setTip(null)}
+                  onClick={() => onOpen?.(row)}
+                />
+                <text x={centre(i)} y={H - padB + 18} textAnchor="middle" className="chart-axis">{shortName(row.name)}</text>
+              </g>
+            );
+          })}
+          <polyline fill="none" stroke="#2563eb" strokeWidth="2" points={linePts} />
+          {rows.map((row, i) => (
+            <circle key={`h-${row.name}`} cx={centre(i)} cy={yH(row.hours)} r="3.2" fill="#2563eb" />
+          ))}
+        </svg>
+        {tip && (
+          <div className="chart-tip" style={{ left: `${(tip.x / W) * 100}%`, top: `${(tip.y / H) * 100}%` }}>
+            <b>{tip.name}</b><br />£{Math.round(tip.pounds).toLocaleString('en-GB')} · {tip.hours.toFixed(1)} h
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function rangeFromLocation() {
   if (typeof window === 'undefined') return 'this-month';
   const value = new URLSearchParams(window.location.search).get('range');
@@ -610,6 +731,8 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
   }, new Map()).values()];
   const totalPounds = totals.pounds;
   const totalHours = totals.hours;
+  const savingsByName = new Map(priced.map((row) => [row.name, row]));
+  const autoRows = rows.map((row) => autoRow(row, savingsByName));
   const max = Math.max(1, ...priced.map((row) => row.pounds || 0));
   return (
     <section className="bento">
@@ -642,11 +765,18 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
       </div>
       {view === 'cards' && (
         <div className="auto-cards bento-span">
-          {rows.map((row) => (
-            <button key={row.logAccount || row.name} type="button" className="card glass auto-card" onClick={() => setDetail({ title: row.name, fields: runFields(row) })}>
-              {runFields(row).map((field) => <p key={field.label} className="sub"><b style={{ color: 'inherit' }}>{field.label}.</b> {field.value}</p>)}
-            </button>
-          ))}
+          {rows.map((row, i) => {
+            const d = autoRows[i];
+            return (
+              <button key={row.logAccount || row.name} type="button" className="card glass auto-card" onClick={() => setDetail({ title: row.name, fields: runFields(row) })}>
+                <h3 className="auto-card-name">{d.client}</h3>
+                <p className="sub"><b style={{ color: 'inherit' }}>Zaps.</b> {d.zaps}</p>
+                <p className="sub"><b style={{ color: 'inherit' }}>Runs.</b> {d.runs}</p>
+                <p className="sub"><b style={{ color: 'inherit' }}>Missed runs.</b> {d.missed}</p>
+                <p className="sub"><b style={{ color: 'inherit' }}>Latest run.</b> {d.latest}</p>
+              </button>
+            );
+          })}
           {!rows.length && <article className="card glass"><p className="sub">{empty ? `No runs in ${rangeLabel.toLowerCase()}.` : 'No accounts in this range.'}</p></article>}
         </div>
       )}
@@ -655,21 +785,30 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
           <table>
             <thead>
               <tr>
-                <th style={th}>Account</th>
-                <th style={th}>Name in the run log</th>
-                <th style={th}>Tracking key</th>
-                <th style={th}>Posts</th>
-                <th style={th}>Zap references</th>
-                <th style={th}>Posts with no Zap reference</th>
-                <th style={th}>Latest</th>
+                <th style={th}>Client</th>
+                <th style={th}>Zaps</th>
+                <th style={th}>Runs</th>
+                <th style={th}>Missed runs</th>
+                <th style={th}>Latest run</th>
+                <th style={th}>Time saved</th>
+                <th style={th}>£ saved</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.logAccount || row.name} className="click-row" onClick={() => setDetail({ title: row.name, fields: runFields(row) })}>
-                  {runFields(row).map((field) => <td key={field.label} style={td}>{field.value}</td>)}
-                </tr>
-              ))}
+              {rows.map((row, i) => {
+                const d = autoRows[i];
+                return (
+                  <tr key={row.logAccount || row.name} className="click-row" onClick={() => setDetail({ title: row.name, fields: runFields(row) })}>
+                    <td style={td}>{d.client}</td>
+                    <td style={tdNum}>{d.zaps}</td>
+                    <td style={tdNum}>{d.runs}</td>
+                    <td style={tdNum}>{d.missed}</td>
+                    <td style={td}>{d.latest}</td>
+                    <td style={tdNum}>{d.hours.toFixed(1)} h</td>
+                    <td style={tdNum}>£{d.pounds.toLocaleString('en-GB')}</td>
+                  </tr>
+                );
+              })}
               {!rows.length && <tr><td style={td} colSpan="7">{empty ? `No runs in ${rangeLabel.toLowerCase()}.` : 'No accounts in this range.'}</td></tr>}
             </tbody>
           </table>
@@ -677,17 +816,16 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
       )}
       {view === 'graph' && (
         <div className="card glass bento-span">
-          <h2>£ saved by account</h2>
-          <div className="run-bars">
-            {priced.map((row) => (
-              <button key={row.logAccount || row.name} type="button" className="run-bar" title={row.formula} onClick={() => setDetail({ title: row.name, fields: [{ label: 'Posts', value: String(row.runs) }, { label: '£ saved', value: `£${row.pounds}` }, { label: 'Formula', value: row.formula }] })}>
-                <span>{row.name}</span>
-                <i style={{ width: `${Math.max(4, Math.round((row.pounds / max) * 100))}%` }} />
-                <b>£{row.pounds}</b>
-              </button>
-            ))}
-            {!priced.length && <p className="sub">{empty ? `No runs in ${rangeLabel.toLowerCase()}.` : 'No posts to chart in this range.'}</p>}
-          </div>
+          <h2>Money and time saved by client</h2>
+          <p className="sub">Bars are £ saved; the line is time saved in hours. {rangeLabel}.</p>
+          {priced.some((row) => (row.pounds || 0) > 0 || (row.hours || 0) > 0) ? (
+            <AutoCombo
+              data={priced}
+              onOpen={(row) => setDetail({ title: row.name, fields: [{ label: 'Runs', value: String(row.runs) }, { label: '£ saved', value: `£${row.pounds.toLocaleString('en-GB')}` }, { label: 'Time saved', value: `${row.hours.toFixed(1)} h` }, { label: 'Formula', value: row.formula }] })}
+            />
+          ) : (
+            <p className="sub">{empty ? `No runs in ${rangeLabel.toLowerCase()}.` : 'No posts to chart in this range.'}</p>
+          )}
         </div>
       )}
       <section className="card glass bento-span">

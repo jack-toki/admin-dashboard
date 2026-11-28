@@ -170,7 +170,9 @@ test('a legacy anon JWT is accepted and a service role key is refused', async ()
   assert.equal(gap.keyFormat, 'legacy_jwt');
   assert.equal(gap.publishableKeyRequired, false);
   assert.equal(JSON.stringify(gap).includes(anon), false);
-  assert.equal(safeCockpitReturn('https://evil.example/cockpit'), '/cockpit');
+  assert.equal(safeCockpitReturn('https://evil.example/cockpit'), '/');
+  assert.equal(safeCockpitReturn('//evil.example'), '/');
+  assert.equal(safeCockpitReturn('/#jrl'), '/#jrl');
   assert.equal(safeCockpitReturn('/cockpit#jrl'), '/cockpit#jrl');
 
   let seen = null;

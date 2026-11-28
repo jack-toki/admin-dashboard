@@ -5,7 +5,9 @@ import { TokiScreen, AutomationsScreen } from './TokiScreen';
 import { OverviewScreen } from './OverviewScreen';
 import { ForecastScreen } from './ForecastScreen';
 import { currentTokiMonth, deriveAutoTasks, forecastCellsFromRows } from '../../../lib/planning/autoTasks';
+import { monthlyFiguresStatus } from '../../../lib/planning/monthlyFigures';
 import JrlScreen from './JrlScreen';
+import MonthlyFiguresScreen from './MonthlyFiguresScreen';
 import { readCollapsed, toggleCollapsed, visibleNav, NAV_STORAGE_KEY, TOKI_VIEWS } from '../../../lib/nav/sidebar';
 import { readTheme, writeTheme } from '../../../lib/theme';
 import { NavMark } from './marks';
@@ -77,7 +79,7 @@ export default function App({ role, areas, client, fixture = false }) {
   useEffect(() => {
     if (fixture) return;
     fetch('/api/cockpit/workspace').then(async (res) => {
-      if (res.status === 401) window.location.href = '/cockpit/login';
+      if (res.status === 401) window.location.href = '/login';
       else setStatus(await res.json());
     }).catch(() => setStatus({ error: 'workspace_unavailable' }));
   }, [fixture]);
@@ -90,12 +92,25 @@ export default function App({ role, areas, client, fixture = false }) {
       setTokiView('sources');
     }
     if (hash === '#forecast' && areas.includes('toki')) setArea('forecast');
+    if (hash === '#figures' && areas.includes('toki') && areas.includes('jrl')) setArea('figures');
     if (hash === '#outstanding' && areas.includes('toki')) {
       setArea('toki');
       setTokiView('toki');
       setFocus({ area: 'toki', section: 'toki', scroll: 'outstanding' });
     }
   }, [areas]);
+
+  function reloadJrl() {
+    if (fixture) return;
+    setJrlLoading(true);
+    fetch('/api/cockpit/jrl').then(async (res) => {
+      setJrl({ status: res.status, body: await res.json().catch(() => ({})) });
+    }).catch(() => {
+      setJrl({ status: 0, body: {} });
+    }).finally(() => {
+      setJrlLoading(false);
+    });
+  }
 
   useEffect(() => {
     if (fixture) return undefined;
@@ -337,7 +352,7 @@ export default function App({ role, areas, client, fixture = false }) {
 
   async function onSignOut() {
     await fetch('/api/cockpit/login', { method: 'DELETE' });
-    window.location.href = '/cockpit/login';
+    window.location.href = '/login';
   }
 
   function setThemeMode(next) {
@@ -346,9 +361,22 @@ export default function App({ role, areas, client, fixture = false }) {
     window.dispatchEvent(new Event('jrl-theme'));
   }
 
+  const figuresReady = areas.includes('toki') && areas.includes('jrl') && !jrlLoading;
+  const figures = figuresReady
+    ? monthlyFiguresStatus({ tokiCells: forecastCellsFromRows(storedForecast?.rows), jrlEntries: jrl?.body?.entries || [] })
+    : { needed: false, months: [] };
+  const showFigures = figures.needed || area === 'figures';
+
+  function openFigures() {
+    setArea('figures');
+    setFocus(null);
+  }
+
   const who = role === 'admin' ? 'Jack' : (client || role);
   const hello = greeting();
-  const subtitle = area === 'jrl'
+  const subtitle = area === 'figures'
+    ? 'The month’s figures for Toki and JRL, in one place.'
+    : area === 'jrl'
     ? 'Personal pots and the ledger. A gap stays a gap.'
     : area === 'automations'
       ? 'What has run, and what has not posted yet.'
@@ -366,6 +394,14 @@ export default function App({ role, areas, client, fixture = false }) {
           </div>
           <nav id="cockpit-nav" className="rail-group">
             <button type="button" className={area === 'overview' ? 'rail-apps on' : 'rail-apps'} aria-label="Overview" aria-pressed={area === 'overview'} onClick={() => setArea('overview')}><GridIcon /><span className="lbl">Overview</span></button>
+            {showFigures && (
+              <button type="button" className={`rail-apps mf-nav${figures.needed ? ' needs' : ''}${area === 'figures' ? ' on' : ''}`} aria-label="Monthly Figures needed" aria-pressed={area === 'figures'} onClick={openFigures}>
+                <CalendarIcon />
+                <span className="lbl">Monthly Figures{figures.needed ? ' needed' : ''}</span>
+                {figures.needed ? <span className="mf-dot" aria-hidden="true" /> : null}
+                <span className="nav-tip">Monthly Figures needed</span>
+              </button>
+            )}
             {items.map((item) => (
               <Fragment key={item.id}>
                 <a
@@ -435,6 +471,11 @@ export default function App({ role, areas, client, fixture = false }) {
               {areas.includes('toki') && (
                 <button type="button" role="tab" aria-selected={area === 'forecast'} onClick={() => setArea('forecast')}>Forecast</button>
               )}
+              {showFigures && (
+                <button type="button" role="tab" className={figures.needed ? 'mf-tab needs' : 'mf-tab'} aria-selected={area === 'figures'} onClick={openFigures}>
+                  Monthly Figures{figures.needed ? ' needed' : ''}{figures.needed ? <span className="mf-dot" aria-hidden="true" /> : null}
+                </button>
+              )}
             </div>
             <details className="fx-user">
               <summary>
@@ -455,10 +496,26 @@ export default function App({ role, areas, client, fixture = false }) {
           <div className="fx-greet">
             <h1>{hello}, {who}</h1>
             <p>{subtitle}</p>
+            {figures.needed && area !== 'figures' && (
+              <button type="button" className="mf-banner" onClick={openFigures}>
+                <span className="mf-dot" aria-hidden="true" />
+                Monthly Figures needed — {figures.months.map((month) => month.label).join(', ')}
+                <span className="mf-banner-go" aria-hidden="true">→</span>
+              </button>
+            )}
           </div>
           <main className="main">
             {area === 'overview' && <OverviewScreen forecast={storedForecast} plan={plan} actuals={actuals} details={details} jrl={jrl} jrlLoading={jrlLoading} runs={runBoard} runsLoading={runsLoading} outstanding={outstanding} auto={deriveAutoTasks({ period: currentTokiMonth(), cells: forecastCellsFromRows(storedForecast?.rows), details, entries: jrlLoading ? null : (jrl?.body?.entries || []), posts: runsLoading ? null : (runBoard?.posts ?? null), dismissals })} onOpen={openSpace} />}
             {area === 'forecast' && <ForecastScreen />}
+            {area === 'figures' && (
+              <MonthlyFiguresScreen
+                status={figures}
+                jrlEntries={jrl?.body?.entries || []}
+                jrlAuth={jrl?.body?.auth}
+                onSavedJrl={reloadJrl}
+                onOpenToki={() => setArea('forecast')}
+              />
+            )}
             {area === 'toki' && <TokiScreen baseline={baseline} actuals={actuals} evidence={evidence} plan={plan} planNote={planNote} onSave={onSave} onRemove={onRemove} formError={formError} forecastError={forecastError} section={tokiView} onSection={setTokiView} details={details} detailStored={detailStored} onSaveDetail={onSaveDetail} onRemoveDetail={onRemoveDetail} outstanding={outstanding} outstandingStored={outstandingStored} onAddOutstanding={onAddOutstanding} onCompleteOutstanding={onCompleteOutstanding} jrlEntries={jrl?.body?.entries || []} automationPosts={runBoard?.posts ?? null} dismissals={dismissals} onDismissAuto={onDismissAuto} focus={focus} onFocusApplied={() => setFocus(null)} />}
             {area === 'automations' && (
               <>
@@ -511,6 +568,10 @@ function ChevronIcon() {
 
 function GridIcon() {
   return <Stroke><rect x="4" y="4" width="6" height="6" rx="1.2" /><rect x="14" y="4" width="6" height="6" rx="1.2" /><rect x="4" y="14" width="6" height="6" rx="1.2" /><rect x="14" y="14" width="6" height="6" rx="1.2" /></Stroke>;
+}
+
+function CalendarIcon() {
+  return <Stroke><rect x="3" y="4.5" width="18" height="16" rx="2" /><path d="M3 9h18M8 3v3M16 3v3" /></Stroke>;
 }
 
 function RegisterForm() {

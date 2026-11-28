@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { deriveLedger, ENTRY_FIELDS } from '../../../lib/jrl/finance';
 import { monthWindow } from '../../../lib/jrl/months';
+import { monthLabel } from '../../../lib/planning/monthlyFigures';
 import { personalMonthlyPlan } from '../../../lib/jrl/targets';
 import { performance, BENCHMARK_RATE } from '../../../vendor/jrl-finance/code/lib/finance.ts';
 import { afford } from '../../../vendor/jrl-finance/code/lib/afford.ts';
@@ -125,7 +126,7 @@ export default function JrlScreen({ gate }) {
 
   async function clearConnection() {
     await fetch('/api/cockpit/jrl/session', { method: 'DELETE', headers: { 'x-cockpit-link': '1' } });
-    window.location.assign('/cockpit#jrl');
+    window.location.assign('/#jrl');
   }
 
   return (
@@ -137,19 +138,13 @@ export default function JrlScreen({ gate }) {
                 <span className="mob">{short}</span>
               </button>
             ))}
-            {auth?.supabaseUser ? (
-              <details className="jrl-menu">
-                <summary>Ledger settings</summary>
-                <button type="button" onClick={clearConnection}>Clear stored connection</button>
-              </details>
-            ) : null}
           </div>
           {auth?.pinRequired ? (
             <form className="panel glass" onSubmit={async (event) => {
               event.preventDefault();
               const input = event.currentTarget.elements.pin;
               const res = await fetch('/api/cockpit/jrl/pin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: input.value }) });
-              if (res.ok) window.location.assign('/cockpit#jrl');
+              if (res.ok) window.location.assign('/#jrl');
               else setSaveNote('That PIN was not accepted.');
             }}>
               <h2>JRL PIN</h2>
@@ -175,6 +170,12 @@ export default function JrlScreen({ gate }) {
           {auth?.supabaseUser && section === 'spending' && (
             <Spending purchases={purchases} targets={targets} savings={latest?.savings_total || 0} price={price} setPrice={setPrice} budget={budget} setBudget={setBudget} floor={floor} setFloor={setFloor} savingsFirst={savingsFirst} setSavingsFirst={setSavingsFirst} />
           )}
+          {auth?.supabaseUser ? (
+            <details className="jrl-menu jrl-ledger-settings">
+              <summary>Ledger settings</summary>
+              <button type="button" onClick={clearConnection}>Clear stored connection</button>
+            </details>
+          ) : null}
     </>
   );
 }
@@ -416,7 +417,7 @@ function Forecast({ ledger, layers, setLayers, customMonthly, setCustomMonthly }
   );
 }
 
-function MonthForm({ form, setForm, period, setPeriod, options, ledger, onSave, note }) {
+export function MonthForm({ form, setForm, period, setPeriod, options, ledger, onSave, note }) {
   const preview = deriveLedger([...ledger.filter((row) => row.period !== period), { period, ...form }]).find((row) => row.period === period);
   const known = ledger.some((row) => row.period === period);
   const fields = [
@@ -428,10 +429,10 @@ function MonthForm({ form, setForm, period, setPeriod, options, ledger, onSave, 
   ];
   return (
     <form className="panel glass" onSubmit={onSave} id="entry">
-      <div className={known ? 'entry-status done' : 'entry-status todo'}><b>{period}</b> {known ? 'is in' : "isn't in yet"}</div>
+      <div className={known ? 'entry-status done' : 'entry-status todo'}><b>{monthLabel(period)}</b> {known ? 'is in' : "isn't in yet"}</div>
       <div className="entry-head">
         <select className="month-select" aria-label="Month" value={period} onChange={(event) => setPeriod(event.target.value)}>
-          {options.map((item) => <option key={item}>{item}</option>)}
+          {options.map((item) => <option key={item} value={item}>{monthLabel(item)}</option>)}
         </select>
       </div>
       <div className="entry-grid">

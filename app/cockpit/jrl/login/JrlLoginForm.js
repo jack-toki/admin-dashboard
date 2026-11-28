@@ -8,7 +8,7 @@ export default function JrlLoginForm({ returnTo }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const next = safeCockpitReturn(returnTo || '/cockpit#jrl');
+  const next = safeCockpitReturn(returnTo || '/#jrl');
 
   async function onSubmit(event) {
     event.preventDefault();

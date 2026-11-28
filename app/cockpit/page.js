@@ -8,6 +8,6 @@ export const dynamic = 'force-dynamic';
 
 export default function CockpitPage() {
   const session = verifySession(cookies().get('toki_cockpit_session')?.value) || (signInRequired() ? null : previewAdminSession());
-  if (!session) redirect('/cockpit/login');
+  if (!session) redirect('/login');
   return <App role={session.role} areas={session.areas || []} client={session.client || null} fixture={previewFixtureEnabled()} />;
 }

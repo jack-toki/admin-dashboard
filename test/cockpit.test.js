@@ -253,7 +253,7 @@ test('sidebar remembers compact or expanded and only lists allowed areas', () =>
   assert.deepEqual(visibleNav(['toki', 'automations']).map((item) => item.id), ['toki', 'automations']);
   assert.equal(visibleNav(['jrl']).some((item) => item.id === 'toki'), false);
   assert.equal(COCKPIT_ROUTES.nativeApp, false);
-  assert.equal(COCKPIT_ROUTES.home, '/cockpit');
+  assert.equal(COCKPIT_ROUTES.home, '/');
 });
 
 test('auth fails closed and JRL stays off the Toki board', () => {

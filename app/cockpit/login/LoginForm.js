@@ -35,7 +35,7 @@ export default function LoginForm() {
         return;
       }
       const params = new URLSearchParams(window.location.search);
-      window.location.assign(safeCockpitReturn(params.get('return') || '/cockpit'));
+      window.location.assign(safeCockpitReturn(params.get('return') || '/'));
     } catch {
       setError('Sign-in could not reach the server.');
     } finally {
