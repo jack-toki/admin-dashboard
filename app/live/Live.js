@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { relativeAgo } from '../../lib/public/anonymise';
 
-// Where the CTAs send people. CONFIRM with Jack — defaulting to the contact page.
-const BOOKING_URL = 'https://www.withtoki.co.uk/contact';
+// This page is the embed only: the live anonymised dashboard, no marketing copy.
+// All copy, the calculator and the CTA live on the Toki /results web page.
 
 const gbp = (n) => `£${Math.round(n || 0).toLocaleString('en-GB')}`;
 
@@ -34,16 +34,9 @@ export default function Live() {
   const loading = !data;
 
   return (
-    <main className="live">
-      <div className="live-top">
-        <div className="live-brand"><span className="live-mark">✳</span> Toki — live client results</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {data?.isSample && <span className="live-badge">Sample data</span>}
-          <span className="live-live"><span className="live-dot" /> Live · updates every minute</span>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+    <main className="live live--embed">
+      <div className="live-barline">
+        <span className="live-live">{data?.isSample ? <span className="live-badge">Sample data</span> : <><span className="live-dot" /> Live</>}</span>
         <div className="live-seg" role="group" aria-label="Period">
           <button type="button" className={range === 'this-month' ? 'on' : ''} onClick={() => setRange('this-month')}>This month</button>
           <button type="button" className={range === 'last-month' ? 'on' : ''} onClick={() => setRange('last-month')}>Last month</button>
@@ -68,8 +61,6 @@ export default function Live() {
       )}
 
       <section className="live-card">
-        <h2>Results by client</h2>
-        <p className="sub">Each row is a real Toki client, anonymised. {loading ? 'Loading…' : `As of ${relativeAgo(data?.asOf, now)}.`}</p>
         <table className="live-table">
           <thead>
             <tr>
@@ -95,20 +86,9 @@ export default function Live() {
 
       {clients.length > 0 && (
         <section className="live-card">
-          <h2>Money and time saved</h2>
-          <p className="sub">Bars are £ saved; the line is time saved in hours.</p>
           <Combo clients={clients} />
         </section>
       )}
-
-      <Calculator />
-
-      <p className="live-note">
-        Time saved is what each client told us they’d save when we built the automation. For anonymising,
-        we apply a flat £{data?.rate || 50} per hour across every client, so no client’s real rate is shown.
-        Business names are removed; each client is shown only as a sector and town, with their permission.
-        {data?.isSample ? ' The figures above are sample data until clients are switched on.' : ''}
-      </p>
     </main>
   );
 }
@@ -166,63 +146,3 @@ function Combo({ clients }) {
   );
 }
 
-function Calculator() {
-  const [tasks, setTasks] = useState(3);
-  const [perWeek, setPerWeek] = useState(20);
-  const [minutes, setMinutes] = useState(8);
-  const [rate, setRate] = useState(50);
-
-  const out = useMemo(() => {
-    const weeklyMins = (Number(tasks) || 0) * (Number(perWeek) || 0) * (Number(minutes) || 0);
-    const weeklyHours = weeklyMins / 60;
-    const annualHours = weeklyHours * 52;
-    const annualPounds = annualHours * (Number(rate) || 0);
-    const monthlyRuns = Math.round((Number(tasks) || 0) * (Number(perWeek) || 0) * 4.33);
-    const monthlyHours = (weeklyHours * 4.33);
-    const monthlyPounds = monthlyHours * (Number(rate) || 0);
-    return { annualHours, annualPounds, monthlyRuns, monthlyHours, monthlyPounds };
-  }, [tasks, perWeek, minutes, rate]);
-
-  const field = (label, value, set, suffix) => (
-    <div className="calc-field">
-      <label>{label}</label>
-      <input type="number" min="0" inputMode="numeric" value={value} onChange={(e) => set(e.target.value === '' ? '' : Number(e.target.value))} aria-label={label} />
-      {suffix}
-    </div>
-  );
-
-  return (
-    <section className="live-card" id="calculator">
-      <h2>What could you save?</h2>
-      <p className="sub">A rough projection, the same way our clients’ figures are built.</p>
-      <div className="calc-grid">
-        {field('Tasks you’d automate', tasks, setTasks)}
-        {field('Times each runs per week', perWeek, setPerWeek)}
-        {field('Minutes each one takes', minutes, setMinutes)}
-        {field('Your hourly rate (£)', rate, setRate)}
-      </div>
-
-      <div className="calc-out">
-        <div><b>{Math.round(out.annualHours).toLocaleString('en-GB')} h</b><span>Saved a year</span></div>
-        <div><b>{gbp(out.annualPounds)}</b><span>Saved a year</span></div>
-      </div>
-
-      <p className="sub" style={{ marginBottom: 8 }}>Here’s how you’d look on the dashboard above:</p>
-      <table className="live-table" style={{ marginBottom: 18 }}>
-        <thead>
-          <tr><th>Client</th><th className="num">Runs</th><th className="num">Time saved</th><th className="num">£ saved</th></tr>
-        </thead>
-        <tbody>
-          <tr className="ghost">
-            <td>Your business (projected, monthly)</td>
-            <td className="num">{out.monthlyRuns.toLocaleString('en-GB')}</td>
-            <td className="num">{out.monthlyHours.toFixed(1)} h</td>
-            <td className="num">{gbp(out.monthlyPounds)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <a className="live-cta" href={BOOKING_URL}>Book a call to make it real →</a>
-    </section>
-  );
-}

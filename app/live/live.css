@@ -30,6 +30,9 @@ h1, h2, h3, .live-brand { font-family: var(--fh); font-weight: 600; letter-spaci
   margin: 0 auto;
   padding: 20px 16px 48px;
 }
+.live--embed { padding: 10px 12px 18px; }
+.live-barline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.live-barline .live-live { display: inline-flex; align-items: center; gap: 7px; font-size: .82rem; color: var(--muted); }
 
 .live-top {
   display: flex;
