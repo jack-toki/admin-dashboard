@@ -10,15 +10,6 @@ import { MonthForm } from './JrlScreen';
 // Toki figures are listed with a jump into the Forecast (they feed the forecast
 // workbook, which has no single-cell save).
 
-// The JRL ledger fields, in the order the form shows them.
-const JRL_FIELDS = [
-  'Tax saved in',
-  'Savings in',
-  'HL in',
-  'Savings out',
-  'HL value',
-];
-
 export default function MonthlyFiguresScreen({ status, jrlEntries = [], jrlAuth, onSavedJrl, onOpenToki }) {
   const months = status?.months || [];
   // First (most recent / overdue) month open by default; the rest collapsed.
@@ -77,16 +68,7 @@ export default function MonthlyFiguresScreen({ status, jrlEntries = [], jrlAuth,
 
                 <div className="mf-col">
                   <h3>JRL{month.jrlDone ? ' ✓' : ''}</h3>
-                  {jrlAuth?.supabaseUser ? (
-                    <JrlMonthEntry period={jrlPeriod(month.period)} entries={jrlEntries} onSaved={onSavedJrl} />
-                  ) : (
-                    <>
-                      <p className="sub">Figures needed for {month.label} — sign in to the JRL ledger to type them here:</p>
-                      <ul className="mf-figs">
-                        {JRL_FIELDS.map((label) => <li key={label}><span>{label}</span></li>)}
-                      </ul>
-                    </>
-                  )}
+                  <JrlMonthEntry period={jrlPeriod(month.period)} entries={jrlEntries} onSaved={onSavedJrl} signedIn={!!jrlAuth?.supabaseUser} />
                 </div>
               </div>
             )}
@@ -102,13 +84,33 @@ function jrlPeriod(period) {
   return /^\d{4}-\d{2}$/.test(period) ? `${period}-01` : period;
 }
 
-function JrlMonthEntry({ period, entries, onSaved }) {
+const DRAFT_KEY = (period) => `mf-jrl-draft:${period}`;
+
+function readDraft(period) {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY(period));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function writeDraft(period, form) {
+  try { sessionStorage.setItem(DRAFT_KEY(period), JSON.stringify(form)); } catch { /* ignore */ }
+}
+function clearDraft(period) {
+  try { sessionStorage.removeItem(DRAFT_KEY(period)); } catch { /* ignore */ }
+}
+
+function JrlMonthEntry({ period, entries, onSaved, signedIn }) {
   const [form, setForm] = useState({ tax_in: '', savings_in: '', hl_in: '', savings_out: '', hl_value: '' });
   const [note, setNote] = useState('');
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const window = useMemo(() => monthWindow(new Date()), []);
   const ledger = useMemo(() => deriveLedger(entries), [entries]);
 
   useEffect(() => {
+    // A draft typed before signing in survives the round-trip and wins; else the
+    // existing ledger entry; else blank.
+    const draft = readDraft(period);
+    if (draft) { setForm(draft); return; }
     const row = (entries || []).find((item) => String(item.period) === period);
     setForm({
       tax_in: String(row?.tax_in ?? ''),
@@ -119,6 +121,9 @@ function JrlMonthEntry({ period, entries, onSaved }) {
     });
   }, [period, entries]);
 
+  // Keep the typed numbers if a sign-in redirect is needed to save.
+  const updateForm = (next) => { setForm(next); writeDraft(period, next); };
+
   async function onSave(event) {
     event.preventDefault();
     const res = await fetch('/api/cockpit/jrl/month', {
@@ -128,25 +133,40 @@ function JrlMonthEntry({ period, entries, onSaved }) {
     });
     const body = await res.json().catch(() => ({}));
     if (body.saved) {
+      clearDraft(period);
+      setNeedsSignIn(false);
       setNote('Saved to the ledger.');
       onSaved?.();
+    } else if (body.error === 'supabase_user_required') {
+      writeDraft(period, form); // keep what they typed through the sign-in
+      setNeedsSignIn(true);
+      setNote('');
     } else {
-      setNote(body.error === 'supabase_user_required'
-        ? 'Not saved. Sign in with the JRL account first.'
-        : 'Not saved. The ledger was left unchanged.');
+      setNote('Not saved. The ledger was left unchanged.');
     }
   }
 
   return (
-    <MonthForm
-      form={form}
-      setForm={setForm}
-      period={period}
-      setPeriod={() => {}}
-      options={[period, ...window.options.filter((item) => item !== period)]}
-      ledger={ledger}
-      onSave={onSave}
-      note={note}
-    />
+    <>
+      <MonthForm
+        form={form}
+        setForm={updateForm}
+        period={period}
+        setPeriod={() => {}}
+        options={[period, ...window.options.filter((item) => item !== period)]}
+        ledger={ledger}
+        onSave={onSave}
+        note={note}
+      />
+      {needsSignIn && (
+        <div className="mf-signin">
+          <p className="sub">Your numbers are saved on this screen. Sign in to the JRL ledger to post them.</p>
+          <a className="btn" href={`/jrl/login?return=${encodeURIComponent('/#figures')}`}>Sign in to the JRL ledger →</a>
+        </div>
+      )}
+      {!signedIn && !needsSignIn && (
+        <p className="sub mf-hint">Type the figures and hit save — you’ll sign in to the JRL ledger once to post them.</p>
+      )}
+    </>
   );
 }

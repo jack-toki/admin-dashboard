@@ -870,6 +870,10 @@ button.quick-card { cursor: pointer; }
 .mf-figs { margin: 6px 0 14px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .mf-figs li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink, #14182a) 4%, transparent); font-size: .92rem; }
 .mf-figs li::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--orange, #ec5a29); flex: none; }
+.mf-signin { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--orange, #ec5a29) 8%, transparent); border: 1px solid color-mix(in srgb, var(--orange, #ec5a29) 30%, transparent); }
+.mf-signin .sub { margin: 0 0 10px; }
+.mf-signin a.btn { text-decoration: none; display: inline-block; }
+.mf-hint { margin-top: 8px; font-size: .84rem; }
 .run-bar { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; width: 100%; }
 .run-bar i { display: block; height: 12px; border-radius: 99px; background: var(--series-retainer); }
 .run-bar:hover i, .run-bar:focus-visible i { outline: 2px solid var(--chart-hover); outline-offset: 1px; }
