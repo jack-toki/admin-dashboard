@@ -10,21 +10,23 @@ const gbp = (n) => `£${Math.round(n || 0).toLocaleString('en-GB')}`;
 export default function Live() {
   const [data, setData] = useState(null);
   const [now, setNow] = useState(Date.now());
+  const [range, setRange] = useState('this-month');
 
-  async function load() {
+  async function load(r) {
     try {
-      const res = await fetch('/api/public/results', { cache: 'no-store' });
+      const res = await fetch(`/api/public/results?range=${r}`, { cache: 'no-store' });
       const body = await res.json();
       if (body?.ok) setData(body);
     } catch { /* keep last good data */ }
   }
 
   useEffect(() => {
-    load();
-    const feed = setInterval(load, 60000); // refresh the feed every minute
+    setData(null);
+    load(range);
+    const feed = setInterval(() => load(range), 60000); // refresh the feed every minute
     const clock = setInterval(() => setNow(Date.now()), 30000); // keep "x min ago" moving
     return () => { clearInterval(feed); clearInterval(clock); };
-  }, []);
+  }, [range]);
 
   const clients = data?.clients || [];
   const totals = data?.totals || { clients: 0, runs: 0, hours: 0, pounds: 0 };
@@ -38,6 +40,13 @@ export default function Live() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {data?.isSample && <span className="live-badge">Sample data</span>}
           <span className="live-live"><span className="live-dot" /> Live · updates every minute</span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+        <div className="live-seg" role="group" aria-label="Period">
+          <button type="button" className={range === 'this-month' ? 'on' : ''} onClick={() => setRange('this-month')}>This month</button>
+          <button type="button" className={range === 'last-month' ? 'on' : ''} onClick={() => setRange('last-month')}>Last month</button>
         </div>
       </div>
 
@@ -108,11 +117,11 @@ function Combo({ clients }) {
   const rows = (clients || []).filter((c) => c.pounds > 0 || c.hours > 0).slice(0, 10);
   if (!rows.length) return null;
   const W = 900;
-  const H = 320;
+  const H = 360;
   const padL = 56;
   const padR = 56;
   const padT = 20;
-  const padB = 64;
+  const padB = 118;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const maxP = Math.max(1, ...rows.map((r) => r.pounds));
@@ -123,7 +132,6 @@ function Combo({ clients }) {
   const yP = (v) => padT + (1 - (v || 0) / maxP) * plotH;
   const yH = (v) => padT + (1 - (v || 0) / maxH) * plotH;
   const linePts = rows.map((r, i) => `${centre(i)},${yH(r.hours)}`).join(' ');
-  const shorten = (s) => (s && s.length > 18 ? `${s.slice(0, 17)}…` : s || '');
   return (
     <div>
       <div className="live-key">
@@ -147,7 +155,7 @@ function Combo({ clients }) {
           return (
             <g key={r.id}>
               <rect x={x} y={y} width={barW} height={Math.max(0, padT + plotH - y)} rx="4" fill="var(--b)" />
-              <text className="live-axis" x={centre(i)} y={H - padB + 16} textAnchor="middle">{shorten(r.city || r.sector)}</text>
+              <text className="live-axis" x={centre(i)} y={H - padB + 14} textAnchor="end" transform={`rotate(-30 ${centre(i)} ${H - padB + 14})`}>{r.label}</text>
             </g>
           );
         })}

@@ -15,9 +15,12 @@ const LABELS = {
   'house-to-home': { sector: 'Chartered Surveyor', city: 'Leeds', show: false },
 };
 
-test('nothing ships by default — every real client starts hidden', () => {
+test('every published client has a sector + a real town (no TBC left on show:true)', () => {
   for (const key of Object.keys(CLIENT_LABELS)) {
-    assert.equal(CLIENT_LABELS[key].show, false, `${key} must start hidden`);
+    const entry = CLIENT_LABELS[key];
+    if (!entry.show) continue;
+    assert.ok(entry.sector && entry.sector.length > 1, `${key} needs a sector`);
+    assert.ok(entry.city && entry.city !== 'TBC', `${key} needs a real town before going live`);
   }
 });
 

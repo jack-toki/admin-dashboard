@@ -1,13 +1,15 @@
 :root {
   --b: #eb4626;
-  --bg: #0f1117;
-  --surface: #171a22;
-  --surface-2: #1d212b;
-  --line: #2a2f3a;
-  --ink: #eef0f6;
-  --muted: #9aa2b2;
-  --line-blue: #4f8cff;
-  --good: #35c08a;
+  --bg: #f2f1ec;
+  --surface: #ffffff;
+  --surface-2: #faf9f5;
+  --line: rgba(16,16,20,0.10);
+  --ink: #101014;
+  --muted: #6a6b74;
+  --line-blue: #2563eb;
+  --good: #1f9d63;
+  --fh: "PP Neue Machina", "Neue Machina", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --fb: "PP Pangram Sans", "Pangram Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -17,9 +19,11 @@ html, body {
   padding: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--fb);
   -webkit-font-smoothing: antialiased;
 }
+
+h1, h2, h3, .live-brand { font-family: var(--fh); font-weight: 600; letter-spacing: -0.01em; }
 
 .live {
   max-width: 1080px;
@@ -89,3 +93,11 @@ table.live-table { width: 100%; border-collapse: collapse; }
 .live-cta:hover { filter: brightness(1.06); }
 
 .live-note { color: var(--muted); font-size: .82rem; line-height: 1.6; border-top: 1px solid var(--line); padding-top: 14px; }
+
+/* Soft Toki card lift */
+.live-stat, .live-ticker, .live-card { box-shadow: 0 22px 46px -38px rgba(16,16,20,0.45); }
+
+/* This month / last month toggle */
+.live-seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.live-seg button { border: 0; background: none; font: inherit; font-size: .84rem; color: var(--muted); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.live-seg button.on { background: var(--b); color: #fff; font-weight: 600; }

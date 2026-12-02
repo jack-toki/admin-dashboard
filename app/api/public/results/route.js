@@ -1,5 +1,6 @@
 import { identifyRunAccount, loadRunSummary } from '../../../../lib/automations/publicRuns.js';
 import { priceZaps } from '../../../../lib/automations/savings.js';
+import { readRateRows } from '../../../../lib/cockpit/rates.js';
 import { db } from '../../../../lib/supabase.js';
 import { anonymiseSummary, anonymiseTicker, sampleResults } from '../../../../lib/public/anonymise.js';
 
@@ -26,17 +27,23 @@ export async function GET(req) {
   let client;
   try { client = db(); } catch { return Response.json({ ok: true, ...sampleResults() }, { headers }); }
 
+  // Keep any per-Zap minute overrides (the client-stated time, so time saved
+  // matches the cockpit) but drop client-specific hourly rates, so £ saved is the
+  // flat £50/hr used for anonymising.
+  let flatRates = [];
+  try { flatRates = (await readRateRows()).filter((rate) => !String(rate?.id || '').startsWith('client:')); } catch { flatRates = []; }
+
   const loaded = await loadRunSummary(({ from, to, offset, pageSize }) => client
     .from('runs')
     .select('account,zap_id,zap_title,ts,counts')
     .gte('ts', from)
     .lt('ts', to)
     .order('ts', { ascending: true })
-    .range(offset, offset + pageSize - 1), new Date(), [], range);
+    .range(offset, offset + pageSize - 1), new Date(), flatRates, range);
 
   if (!loaded.ok) return Response.json({ ok: true, ...sampleResults() }, { headers });
 
-  const pricedZaps = priceZaps(loaded.summary.zapRows, []);
+  const pricedZaps = priceZaps(loaded.summary.zapRows, flatRates);
   const { clients, totals, rate } = anonymiseSummary(loaded.summary, pricedZaps);
 
   // No client switched on yet → sample, so the preview is never empty.
