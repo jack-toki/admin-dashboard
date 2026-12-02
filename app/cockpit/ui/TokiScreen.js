@@ -718,8 +718,12 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
   const zaps = shown?.zapRows || [];
   const ready = shown?.posts != null;
   const empty = ready && shown.posts === 0;
-  const pricedZaps = priceZaps(zaps, rates);
-  const totals = savingsFromZaps(zaps, rates);
+  // £ saved is always figured at the flat £50/hr. We keep any per-Zap minute
+  // overrides (the client-stated time) but drop client-specific hourly rates, so
+  // every client is costed at the default £50/hr.
+  const flatRates = (rates || []).filter((rate) => !String(rate?.id || '').startsWith('client:'));
+  const pricedZaps = priceZaps(zaps, flatRates);
+  const totals = savingsFromZaps(zaps, flatRates);
   const priced = [...pricedZaps.reduce((accounts, zap) => {
     const current = accounts.get(zap.account) || { name: zap.account, runs: 0, pounds: 0, hours: 0 };
     current.runs += zap.runs;
@@ -786,12 +790,12 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
             <thead>
               <tr>
                 <th style={th}>Client</th>
-                <th style={th}>Zaps</th>
-                <th style={th}>Runs</th>
-                <th style={th}>Missed runs</th>
-                <th style={th}>Latest run</th>
-                <th style={th}>Time saved</th>
-                <th style={th}>£ saved</th>
+                <th style={thNum}>Zaps</th>
+                <th style={thNum}>Runs</th>
+                <th style={thNum}>Missed runs</th>
+                <th style={thNum}>Latest run</th>
+                <th style={thNum}>Time saved</th>
+                <th style={thNum}>£ saved</th>
               </tr>
             </thead>
             <tbody>
@@ -803,7 +807,7 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
                     <td style={tdNum}>{d.zaps}</td>
                     <td style={tdNum}>{d.runs}</td>
                     <td style={tdNum}>{d.missed}</td>
-                    <td style={td}>{d.latest}</td>
+                    <td style={tdNum}>{d.latest}</td>
                     <td style={tdNum}>{d.hours.toFixed(1)} h</td>
                     <td style={tdNum}>£{d.pounds.toLocaleString('en-GB')}</td>
                   </tr>
@@ -1013,9 +1017,10 @@ const tileLabel = { fontSize: 13, color: '#6b7280', marginBottom: 8 };
 const tileValue = { fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' };
 const tableWrap = { overflowX: 'auto', background: 'rgba(255,255,255,0.55)', border: '1px solid rgba(20,24,40,0.06)', borderRadius: 16, marginBottom: 12 };
 const table = { width: '100%', borderCollapse: 'collapse' };
-const th = { textAlign: 'left', padding: '12px 16px', color: '#6b7280', fontSize: 12.5, borderBottom: '1px solid rgba(20,24,40,0.06)' };
-const td = { padding: '14px 16px', borderTop: '1px solid rgba(20,24,40,0.06)' };
-const tdNum = { ...td, textAlign: 'right' };
+const th = { textAlign: 'left', padding: '12px 18px', color: '#6b7280', fontSize: 12.5, borderBottom: '1px solid rgba(20,24,40,0.06)' };
+const thNum = { ...th, textAlign: 'center' };
+const td = { padding: '14px 18px', borderTop: '1px solid rgba(20,24,40,0.06)' };
+const tdNum = { ...td, textAlign: 'center', fontVariantNumeric: 'tabular-nums' };
 const h2 = { fontSize: 18, fontWeight: 600 };
 const muted = { color: '#6b7280', fontSize: 14 };
 const exampleBanner = { background: '#fff', border: '1px solid rgba(236,90,41,0.45)', borderRadius: 12, padding: '10px 12px', fontWeight: 600 };

@@ -4,12 +4,32 @@ import { deriveLedger } from '../../../lib/jrl/finance';
 import { monthWindow } from '../../../lib/jrl/months';
 import { MonthForm } from './JrlScreen';
 
-// The hub that collects the month's figures. It lists each month that still
-// needs figures (by month name), with the JRL ledger form inline and a jump
-// into the Forecast for the Toki inputs.
+// The hub that collects the month's figures. Each month is a collapsible panel:
+// click the month to open or close everything it needs. Inside, the figures that
+// are still needed are listed under Toki and under JRL. JRL types in right here;
+// Toki figures are listed with a jump into the Forecast (they feed the forecast
+// workbook, which has no single-cell save).
+
+// The JRL ledger fields, in the order the form shows them.
+const JRL_FIELDS = [
+  'Tax saved in',
+  'Savings in',
+  'HL in',
+  'Savings out',
+  'HL value',
+];
 
 export default function MonthlyFiguresScreen({ status, jrlEntries = [], jrlAuth, onSavedJrl, onOpenToki }) {
   const months = status?.months || [];
+  // First (most recent / overdue) month open by default; the rest collapsed.
+  const [open, setOpen] = useState(() => new Set(months.length ? [months[0].period] : []));
+
+  const toggle = (period) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (next.has(period)) next.delete(period); else next.add(period);
+    return next;
+  });
+
   if (!months.length) {
     return (
       <section className="panel glass">
@@ -18,37 +38,61 @@ export default function MonthlyFiguresScreen({ status, jrlEntries = [], jrlAuth,
       </section>
     );
   }
+
   return (
     <div className="mf-stack">
-      {months.map((month) => (
-        <section key={month.period} className="panel glass mf-month" id={`mf-${month.period}`}>
-          <div className="mf-head">
-            <h2>{month.label}{month.overdue ? ' · last month' : ' · this month'}</h2>
-            <span className={month.done ? 'mf-pill done' : 'mf-pill todo'}>{month.done ? 'Complete' : 'Figures needed'}</span>
-          </div>
-          <div className="mf-grid">
-            <div className="mf-col">
-              <h3>Toki{month.tokiDone ? ' ✓' : ''}</h3>
-              {month.tokiDone ? (
-                <p className="sub">Forecast inputs for {month.label} are in.</p>
-              ) : (
-                <>
-                  <p className="sub">{month.tokiMissing.length} input{month.tokiMissing.length === 1 ? '' : 's'} still blank: {month.tokiMissing.join(', ')}.</p>
-                  <button type="button" className="btn" onClick={() => onOpenToki?.(month.period)}>Add Toki figures in Forecast</button>
-                </>
-              )}
-            </div>
-            <div className="mf-col">
-              <h3>JRL{month.jrlDone ? ' ✓' : ''}</h3>
-              {jrlAuth?.supabaseUser ? (
-                <JrlMonthEntry period={jrlPeriod(month.period)} entries={jrlEntries} onSaved={onSavedJrl} done={month.jrlDone} />
-              ) : (
-                <p className="sub">Open JRL and sign in to the ledger to add {month.label}.</p>
-              )}
-            </div>
-          </div>
-        </section>
-      ))}
+      {months.map((month) => {
+        const isOpen = open.has(month.period);
+        return (
+          <section key={month.period} className="panel glass mf-month" id={`mf-${month.period}`}>
+            <button type="button" className="mf-acc-head" aria-expanded={isOpen} onClick={() => toggle(month.period)}>
+              <span className="mf-acc-title">
+                <span className={`mf-chev${isOpen ? ' open' : ''}`} aria-hidden="true">▸</span>
+                {month.label}<span className="mf-when">{month.overdue ? 'last month' : 'this month'}</span>
+              </span>
+              <span className="mf-acc-status">
+                <span className={month.tokiDone ? 'mf-tag done' : 'mf-tag todo'}>Toki {month.tokiDone ? '✓' : `${month.tokiMissing.length} to add`}</span>
+                <span className={month.jrlDone ? 'mf-tag done' : 'mf-tag todo'}>JRL {month.jrlDone ? '✓' : 'to add'}</span>
+              </span>
+            </button>
+
+            {isOpen && (
+              <div className="mf-grid">
+                <div className="mf-col">
+                  <h3>Toki{month.tokiDone ? ' ✓' : ''}</h3>
+                  {month.tokiDone ? (
+                    <p className="sub">Forecast inputs for {month.label} are in.</p>
+                  ) : (
+                    <>
+                      <p className="sub">Figures still needed for {month.label}:</p>
+                      <ul className="mf-figs">
+                        {month.tokiMissing.map((label) => (
+                          <li key={label}><span>{label}</span></li>
+                        ))}
+                      </ul>
+                      <button type="button" className="btn" onClick={() => onOpenToki?.(month.period)}>Add these in Forecast</button>
+                    </>
+                  )}
+                </div>
+
+                <div className="mf-col">
+                  <h3>JRL{month.jrlDone ? ' ✓' : ''}</h3>
+                  {jrlAuth?.supabaseUser ? (
+                    <JrlMonthEntry period={jrlPeriod(month.period)} entries={jrlEntries} onSaved={onSavedJrl} />
+                  ) : (
+                    <>
+                      <p className="sub">Figures needed for {month.label} — sign in to the JRL ledger to type them here:</p>
+                      <ul className="mf-figs">
+                        {JRL_FIELDS.map((label) => <li key={label}><span>{label}</span></li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -58,7 +102,7 @@ function jrlPeriod(period) {
   return /^\d{4}-\d{2}$/.test(period) ? `${period}-01` : period;
 }
 
-function JrlMonthEntry({ period, entries, onSaved, done }) {
+function JrlMonthEntry({ period, entries, onSaved }) {
   const [form, setForm] = useState({ tax_in: '', savings_in: '', hl_in: '', savings_out: '', hl_value: '' });
   const [note, setNote] = useState('');
   const window = useMemo(() => monthWindow(new Date()), []);
@@ -93,7 +137,6 @@ function JrlMonthEntry({ period, entries, onSaved, done }) {
     }
   }
 
-  // The period is pinned to this month here; the dropdown stays on it.
   return (
     <MonthForm
       form={form}
