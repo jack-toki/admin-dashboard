@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { relativeAgo } from '../../lib/public/anonymise';
 
 // This page is the embed only: the live anonymised dashboard, no marketing copy.
@@ -7,10 +7,13 @@ import { relativeAgo } from '../../lib/public/anonymise';
 
 const gbp = (n) => `£${Math.round(n || 0).toLocaleString('en-GB')}`;
 
-export default function Live() {
-  const [data, setData] = useState(null);
+export default function Live({ initialData = null }) {
+  // Seed from server-rendered data so the dashboard shows real numbers on first
+  // paint. The effect only blanks and refetches when the user switches range.
+  const [data, setData] = useState(initialData && initialData.ok ? initialData : null);
   const [now, setNow] = useState(Date.now());
   const [range, setRange] = useState('this-month');
+  const firstRun = useRef(true);
 
   async function load(r) {
     try {
@@ -21,12 +24,19 @@ export default function Live() {
   }
 
   useEffect(() => {
-    setData(null);
-    load(range);
+    if (firstRun.current) {
+      firstRun.current = false;
+      // Already have server data for the initial range; only fetch now if it's
+      // missing, so the page is never stuck waiting on the client.
+      if (!data) load(range);
+    } else {
+      setData(null);
+      load(range);
+    }
     const feed = setInterval(() => load(range), 60000); // refresh the feed every minute
     const clock = setInterval(() => setNow(Date.now()), 30000); // keep "x min ago" moving
     return () => { clearInterval(feed); clearInterval(clock); };
-  }, [range]);
+  }, [range]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const clients = data?.clients || [];
   const totals = data?.totals || { clients: 0, runs: 0, hours: 0, pounds: 0 };
