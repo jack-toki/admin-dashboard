@@ -18,7 +18,7 @@ module.exports = {
       {
         source: '/live:path*',
         headers: [
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'self' https://withtoki.co.uk https://www.withtoki.co.uk" },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self' https://withtoki.co.uk https://www.withtoki.co.uk https://*.webflow.io" },
         ],
       },
     ];
