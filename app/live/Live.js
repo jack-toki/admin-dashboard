@@ -38,6 +38,29 @@ export default function Live({ initialData = null }) {
     return () => { clearInterval(feed); clearInterval(clock); };
   }, [range]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // When embedded in an iframe (the Toki /results page), post our content height
+  // to the parent so the iframe sizes exactly to the dashboard and never leaves
+  // an empty gap below it — most visible on mobile, where the content is short.
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const post = () => {
+      const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      window.parent.postMessage({ tokiHeight: h }, '*');
+    };
+    post();
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(post);
+      ro.observe(document.documentElement);
+      if (document.body) ro.observe(document.body);
+    }
+    window.addEventListener('resize', post);
+    // A few delayed posts catch late reflows (web fonts, the chart drawing in).
+    const t = setInterval(post, 1000);
+    const stop = setTimeout(() => clearInterval(t), 10000);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', post); clearInterval(t); clearTimeout(stop); };
+  }, [data, now, range]);
+
   const clients = data?.clients || [];
   const totals = data?.totals || { clients: 0, runs: 0, hours: 0, pounds: 0 };
   const ticker = data?.ticker || [];
