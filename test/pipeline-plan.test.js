@@ -163,6 +163,7 @@ test('On Radar and Dead are stages, and Backburner is not one of them', () => {
   ];
   const plan = parsePipelinePlan(values, values.map(() => []));
   assert.equal(plan.stages.radar.deals[0].name, 'Harbour');
+  assert.equal(plan.rows.find((row) => row.sheetLabel === 'Harbour').stage, 'radar');
   assert.equal(plan.stages.dead.deals[0].name, 'Old Co');
   assert.equal(plan.stages.radar.deals.some((deal) => deal.name === 'Parked'), false);
 });

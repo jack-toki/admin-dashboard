@@ -944,6 +944,8 @@ button.quick-card { padding: 18px 18px 16px; }
 .forecast-table { width: 100%; border-collapse: collapse; }
 .forecast-table th, .forecast-table td { text-align: left; padding: 6px 8px; white-space: nowrap; }
 .forecast-table input { width: 76px; font: inherit; color: var(--ink); background: var(--control); border: 0; border-radius: 8px; min-height: 32px; padding: 0 6px; }
+.forecast-table .section-toggle { background: none; border: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0; text-align: left; }
+.forecast-table select { min-height: 36px; border: 0; background: var(--control); color: var(--ink); border-radius: 8px; padding: 0 8px; font: inherit; }
 .forecast-stack .chart-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
 .fs-plot { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; min-height: 220px; }
 .fs-y { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; color: var(--chart-label, var(--ink)); font-size: 12px; line-height: 1; padding-bottom: 22px; }
