@@ -655,19 +655,15 @@ export function AutomationsScreen({ board, error, focus = null, onFocusApplied }
           <table>
             <thead>
               <tr>
-                <th style={th}>Account</th>
-                <th style={th}>Name in the run log</th>
-                <th style={th}>Tracking key</th>
-                <th style={th}>Posts</th>
-                <th style={th}>Zap references</th>
-                <th style={th}>Posts with no Zap reference</th>
-                <th style={th}>Latest</th>
+                {['Account', 'Name in the run log', 'Tracking key', 'Posts', 'Zap references', 'Posts with no Zap reference', 'Latest'].map((label) => (
+                  <th key={label} style={NUMERIC_COLUMNS.has(label) ? thNum : th}>{label}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.logAccount || row.name} className="click-row" onClick={() => setDetail({ title: row.name, fields: runFields(row) })}>
-                  {runFields(row).map((field) => <td key={field.label} style={td}>{field.value}</td>)}
+                  {runFields(row).map((field) => <td key={field.label} style={NUMERIC_COLUMNS.has(field.label) ? tdNum : td}>{field.value}</td>)}
                 </tr>
               ))}
               {!rows.length && <tr><td style={td} colSpan="7">{empty ? `No runs in ${rangeLabel.toLowerCase()}.` : 'No accounts in this range.'}</td></tr>}
@@ -875,8 +871,10 @@ const tileLabel = { fontSize: 13, color: '#6b7280', marginBottom: 8 };
 const tileValue = { fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' };
 const tableWrap = { overflowX: 'auto', background: 'rgba(255,255,255,0.55)', border: '1px solid rgba(20,24,40,0.06)', borderRadius: 16, marginBottom: 12 };
 const table = { width: '100%', borderCollapse: 'collapse' };
+const NUMERIC_COLUMNS = new Set(['Posts', 'Zap references', 'Posts with no Zap reference']);
 const th = { textAlign: 'left', padding: '12px 16px', color: '#6b7280', fontSize: 12.5, borderBottom: '1px solid rgba(20,24,40,0.06)' };
-const td = { padding: '14px 16px', borderTop: '1px solid rgba(20,24,40,0.06)' };
+const thNum = { ...th, textAlign: 'right' };
+const td = { textAlign: 'left', padding: '14px 16px', borderTop: '1px solid rgba(20,24,40,0.06)' };
 const tdNum = { ...td, textAlign: 'right' };
 const h2 = { fontSize: 18, fontWeight: 600 };
 const muted = { color: '#6b7280', fontSize: 14 };

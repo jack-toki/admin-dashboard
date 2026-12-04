@@ -50,10 +50,16 @@ function shownMonth(months, keys, hover) {
   return months[index] || months[months.length - 1] || null;
 }
 
-function PlanChart({ chart, pipelineOn, onToggle, hover, onHover, monthKeys }) {
+function PlanChart({ chart, pipelineOn, onToggle, hover, onHover, monthKeys, stageFilter }) {
   const tipId = useId();
   const months = chart?.months || [];
-  const visibleSegments = (column) => column.segments.filter((segment) => segment.minor > 0 && (pipelineOn || segment.family === 'actual'));
+  const visibleSegments = (column) => column.segments.filter((segment) => {
+    if (segment.minor <= 0) return false;
+    if (segment.family !== 'potential') return true;
+    if (!pipelineOn || stageFilter === 'radar' || stageFilter === 'dead') return false;
+    if (stageFilter === 'all') return true;
+    return segment.id === `potential-${stageFilter}`;
+  });
   const peak = Math.max(1, ...months.map((column) => {
     const stacked = visibleSegments(column).reduce((sum, segment) => sum + segment.minor, 0);
     return Math.max(stacked, column.target || 0);
@@ -144,14 +150,14 @@ function DealEditor({ plan, onSave, note }) {
         <label>What we are doing<input aria-label="New deal work" value={draft.work} onChange={(event) => setDraft({ ...draft, work: event.target.value })} /></label>
         <label>Stage
           <select aria-label="New deal stage" value={draft.stage} onChange={(event) => setDraft({ ...draft, stage: event.target.value })}>
-            {PIPELINE_STAGES.map((stage) => <option key={stage.id} value={stage.id}>{stage.id}%</option>)}
+            {PIPELINE_STAGES.map((stage) => <option key={stage.id} value={stage.id}>{stage.label}</option>)}
           </select>
         </label>
         <button type="submit" className="btn">Add deal</button>
       </form>
       {PIPELINE_STAGES.map((stage) => (
         <div key={stage.id}>
-          <h4>{stage.id}%</h4>
+          <h4>{stage.label}</h4>
           {(stages[stage.id]?.deals || []).map((deal) => (
             <DealRow key={deal.row} deal={deal} onSave={onSave} />
           ))}
@@ -175,7 +181,7 @@ function DealRow({ deal, onSave }) {
       <label>What we are doing<input aria-label={`${deal.name} work`} value={work} onChange={(event) => setWork(event.target.value)} /></label>
       <label>Stage
         <select aria-label={`${deal.name} stage`} value={stage} onChange={(event) => setStage(event.target.value)}>
-          {PIPELINE_STAGES.map((item) => <option key={item.id} value={item.id}>{item.id}%</option>)}
+          {PIPELINE_STAGES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
       <button type="submit" className="btn">Save</button>
@@ -198,6 +204,7 @@ export function ForecastScreen() {
   const [hover, setHover] = useState(null);
   const [past, setPast] = useState('12');
   const [future, setFuture] = useState('12');
+  const [stageFilter, setStageFilter] = useState('all');
 
   useEffect(() => {
     let cancel = false;
@@ -275,13 +282,27 @@ export function ForecastScreen() {
             <option value="12">Next 12 months</option>
           </select>
         </label>
+        <label>Stage
+          <select aria-label="Stage" value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}>
+            <option value="all">All</option>
+            {PIPELINE_STAGES.map((stage) => <option key={stage.id} value={stage.id}>{stage.label}</option>)}
+          </select>
+        </label>
       </div>
+      {(stageFilter === 'radar' || stageFilter === 'dead') ? (
+        <div className="panel glass">
+          <h3>{stageFilter === 'radar' ? 'On Radar' : 'Dead'}</h3>
+          {(plan.stages?.[stageFilter]?.deals || []).length ? (plan.stages[stageFilter].deals).map((deal) => (
+            <p key={deal.row} className="sub">{deal.name}{deal.source ? ` · ${deal.source}` : ''}</p>
+          )) : <p className="sub">No deals in this stage.</p>}
+        </div>
+      ) : null}
       <p className="sub">Totals for the months on the chart.</p>
       <div className="ov-tiles forecast-tiles">
         {chart.tiles.map((tile) => <div key={tile.label} className="ov-tile" role="group"><span>{tile.label}</span><b className="num">{money(tile.minor)}</b></div>)}
       </div>
       <div className="panel glass forecast-chart-card">
-        {chart.months.length ? <PlanChart chart={chart} monthKeys={focused.monthKeys} pipelineOn={pipelineOn} onToggle={() => setPipelineOn((on) => !on)} hover={hover} onHover={setHover} /> : <p className="sub">None of the months fall in this range.</p>}
+        {chart.months.length ? <PlanChart chart={chart} monthKeys={focused.monthKeys} pipelineOn={pipelineOn} stageFilter={stageFilter} onToggle={() => setPipelineOn((on) => !on)} hover={hover} onHover={setHover} /> : <p className="sub">None of the months fall in this range.</p>}
       </div>
       <DealEditor plan={plan} onSave={saveDeal} note={note} />
       <div className="ledger glass ledger-scroll">
