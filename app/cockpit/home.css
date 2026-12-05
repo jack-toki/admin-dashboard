@@ -37,11 +37,13 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #E7EAF0; 
 .folder button.on { min-height: 46px; border-radius: 16px 16px 0 0; background: #FAFAF9; font-weight: 600; }
 .joined { border-top-left-radius: 0; }
 label { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
-input { min-height: 56px; font-size: 16px; border: 0; background: #fff; border-radius: 12px; padding: 0 12px; }
+input, select { min-height: 56px; font-size: 16px; border: 0; background: #fff; border-radius: 12px; padding: 0 12px; }
+.deal-form { display: grid; grid-template-columns: 1.4fr .8fr .7fr .8fr .9fr auto; gap: 8px; align-items: end; }
+.deal-form .black { margin-bottom: 10px; }
 .home-phone { display: none; }
 @media (max-width: 640px) {
   .home-nav, .home-span { display: none; }
-  .home-grid.three, .home-grid.two { grid-template-columns: 1fr; }
+  .home-grid.three, .home-grid.two, .deal-form { grid-template-columns: 1fr; }
   .home-hi { font-size: 40px; }
   .home-phone { position: fixed; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: space-around; align-items: center; background: #15171C; color: #fff; border-radius: 999px; min-height: 64px; z-index: 5; }
   .home-phone button { background: none; border: 0; color: #fff; min-height: 44px; font: inherit; }

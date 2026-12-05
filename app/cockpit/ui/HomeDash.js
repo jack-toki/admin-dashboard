@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { deriveLedger } from '../../../lib/jrl/finance';
 import { payMonth, payWindow, addPayMonths } from '../../../lib/paycycle';
 import { personalHealth, tokiHealth } from '../../../lib/health';
-import { DEAL_STATUS, retainerEndMonth } from '../../../lib/forecastMath';
+import { DEAL_STATUS, retainerEndMonth, weightedDeal } from '../../../lib/forecastMath';
 import '../home.css';
 
 function pounds(value) {
@@ -239,34 +239,110 @@ function Monthly({ entries, cycle, details, onDone }) {
 
 function Forecast({ cycle, retainers, projects, onSheet }) {
   const [tab, setTab] = useState('forecast');
+  const [deals, setDeals] = useState([]);
+  const [draft, setDraft] = useState({ name: '', type: 'project', value: '', startMonth: cycle.key, status: 'lead' });
+  const [message, setMessage] = useState('');
   const months = [0, 1, 2, 3, 4, 5].map((offset) => payWindow(addPayMonths(cycle.key, offset)));
-  const pipeline = DEAL_STATUS.filter((item) => item.id !== 'lost' && item.id !== 'won');
+  const openDeals = deals.filter((deal) => deal.status !== 'won' && deal.status !== 'lost');
+  useEffect(() => {
+    let live = true;
+    fetch('/api/cockpit/deals').then((res) => res.json()).then((body) => {
+      if (!live) return;
+      if (body.ok) setDeals(body.deals || []);
+      else setMessage('Deals are not available from this server yet.');
+    }).catch(() => { if (live) setMessage('Deals are not available from this server yet.'); });
+    return () => { live = false; };
+  }, []);
+  async function save(input) {
+    setMessage('');
+    const res = await fetch('/api/cockpit/deals', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.deal) {
+      setMessage('That deal was not saved.');
+      return;
+    }
+    setDeals((current) => [...current.filter((deal) => deal.id !== body.deal.id), body.deal]);
+    if (body.sheet === 'kept' && body.reason === 'stage_full') setMessage('Saved. That stage on the sheet has no empty line.');
+    return true;
+  }
   return (
     <main className="home-main">
       <h1>Toki forecast</h1>
       <div className="folder" role="tablist">
         <button type="button" className={tab === 'forecast' ? 'on' : ''} onClick={() => setTab('forecast')}>Forecast</button>
-        <button type="button" className={tab === 'pipeline' ? 'on' : ''} onClick={() => setTab('pipeline')}>With pipeline <b>{pipeline.length}</b></button>
+        <button type="button" className={tab === 'pipeline' ? 'on' : ''} onClick={() => setTab('pipeline')}>With pipeline <b>{openDeals.length}</b></button>
       </div>
       <article className="home-panel joined">
-        <p className="note">Edits in the sheet table write to Pipeline Forecast V2, and the next load reads them back.</p>
+        <p className="note">Deals are saved in Supabase. The same name is written on Pipeline Forecast V2 when that stage has a free line.</p>
         <button type="button" className="black" onClick={onSheet}>Open the sheet table</button>
-        <div className="scroll">
-          <table>
-            <thead><tr><th>Month</th><th>Retainers</th><th>Projects</th><th>Left</th></tr></thead>
-            <tbody>
-              {months.map((month) => (
-                <tr key={month.key}>
-                  <td>{month.name}</td>
-                  <td>{retainers.length}</td>
-                  <td>{projects.length}</td>
-                  <td>{retainerEndMonth(month.key, 6, 3) ? 'Open' : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {tab === 'pipeline' && <p>Lead 10%, Call 25%, Proposal 50%, Verbal yes 75%, Won 100%, Lost 0%. Weighted value is the amount times that chance.</p>}
+        {tab === 'forecast' && (
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Month</th><th>Retainers</th><th>Projects</th><th>Left</th></tr></thead>
+              <tbody>
+                {months.map((month) => (
+                  <tr key={month.key}>
+                    <td>{month.name}</td>
+                    <td>{retainers.length}</td>
+                    <td>{projects.length}</td>
+                    <td>{retainerEndMonth(month.key, 6, 3) ? 'Open' : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === 'pipeline' && (
+          <>
+            <form className="deal-form" onSubmit={async (event) => { event.preventDefault(); if (await save(draft)) setDraft({ ...draft, name: '', value: '' }); }}>
+              <label>Name<input aria-label="Deal name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
+              <label>Type
+                <select aria-label="Deal type" value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}>
+                  <option value="project">Project</option>
+                  <option value="retainer">Retainer</option>
+                </select>
+              </label>
+              <label>Amount<input aria-label="Deal amount" inputMode="decimal" value={draft.value} onChange={(event) => setDraft({ ...draft, value: event.target.value })} /></label>
+              <label>Starts<input aria-label="Start month" value={draft.startMonth} onChange={(event) => setDraft({ ...draft, startMonth: event.target.value })} /></label>
+              <label>Status
+                <select aria-label="Deal status" value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
+                  {DEAL_STATUS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+              <button type="submit" className="black">Add</button>
+            </form>
+            <div className="scroll">
+              <table>
+                <thead><tr><th>Name</th><th>Type</th><th>Starts</th><th>Amount</th><th>Weighted</th><th>Status</th></tr></thead>
+                <tbody>
+                  {deals.map((deal) => {
+                    const chance = DEAL_STATUS.find((item) => item.id === deal.status);
+                    return (
+                      <tr key={deal.id}>
+                        <td>{deal.name}</td>
+                        <td>{deal.type === 'retainer' ? 'Retainer' : 'Project'}</td>
+                        <td>{deal.startMonth}</td>
+                        <td><Money value={deal.value} /></td>
+                        <td><Money value={weightedDeal(deal.value, chance?.probability)} /></td>
+                        <td>
+                          <select aria-label={`${deal.name} status`} value={deal.status} onChange={(event) => save({ ...deal, status: event.target.value })}>
+                            {DEAL_STATUS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                          </select>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {!deals.length && <p>No deals yet. Add one, or open the sheet table and the next load brings those lines across.</p>}
+          </>
+        )}
+        {message && <p role="status">{message}</p>}
       </article>
     </main>
   );

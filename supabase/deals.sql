@@ -1,10 +1,10 @@
--- NOT APPLIED. Proposed only. Toki project, schema cockpit.
--- Pipeline deals are not a table yet. Forecast lines still live on the Sheet.
--- Do not run this until the owner approves it.
+-- Applied on toki-admin-dash (hcjybjpimqzsueyslxvl), schema cockpit.
+-- The forecast reads and writes these rows. A matching line is also written
+-- on Pipeline Forecast V2 when that stage has a free row.
 
 begin;
 
-create table cockpit.deals (
+create table if not exists cockpit.deals (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   type text not null check (type in ('retainer', 'project')),
