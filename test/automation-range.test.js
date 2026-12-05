@@ -30,6 +30,8 @@ test('automation ranges use London midnights and the monitoring presets', () => 
   assert.equal(screen.includes('Ingest slug'), false);
   assert.equal(screen.includes('Zap id'), false);
   assert.match(screen, /Tracking key/);
+  assert.match(screen, /textAlign: 'left'/);
+  assert.match(screen, /textAlign: 'right'/);
   assert.match(screen, /Zap reference/);
   const board = fs.readFileSync(path.join(__dirname, '../app/cockpit/ui/IncomeBoard.js'), 'utf8');
   assert.match(board, /stopPropagation/);

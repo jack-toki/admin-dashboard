@@ -109,6 +109,9 @@ test('the forecast stack uses section headers for actual and potential', () => {
   assert.match(screen, /fs-target/);
   assert.match(screen, /forecast-readout/);
   assert.match(screen, /aria-pressed=\{pipelineOn\}/);
+  assert.match(screen, /aria-label="Stage"/);
+  assert.match(screen, /On Radar/);
+  assert.match(screen, /'Dead'/);
   assert.match(screen, /save-deal/);
   const chart = pipelineChart(plan);
   assert.equal(chart.months[0].retainers, 60000);
@@ -143,6 +146,26 @@ test('a deal moves to an empty line in the next stage and clears the old line', 
   assert.equal(added.ok, true);
   assert.equal(added.writes[0].value, 'Inbox Club');
   assert.equal(standingDelta({ actual: 100, pipeline: 40, target: 120 }), -20);
+});
+
+test('On Radar and Dead are stages, and Backburner is not one of them', () => {
+  const values = [
+    [],
+    ['', 'Source', 'Work', 'TOTAL', 'Aug-26'],
+    ['On Radar', '', '', ''],
+    ['', '', '', 'TOTAL', 0],
+    ['Harbour', 'Referral', 'Watching', 0, 0],
+    ['Dead', '', '', ''],
+    ['', '', '', 'TOTAL', 0],
+    ['Old Co', 'Inbound', 'Closed', 0, 0],
+    ['Backburner', '', '', ''],
+    ['Parked', 'Inbound', 'Later', 0, 0],
+  ];
+  const plan = parsePipelinePlan(values, values.map(() => []));
+  assert.equal(plan.stages.radar.deals[0].name, 'Harbour');
+  assert.equal(plan.rows.find((row) => row.sheetLabel === 'Harbour').stage, 'radar');
+  assert.equal(plan.stages.dead.deals[0].name, 'Old Co');
+  assert.equal(plan.stages.radar.deals.some((deal) => deal.name === 'Parked'), false);
 });
 
 test('December on Pipeline Forecast V2 is the retainer and project lines, and the filters keep the current month', () => {

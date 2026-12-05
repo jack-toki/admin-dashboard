@@ -3,6 +3,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { validateEntry } from '../../../lib/planning/entries';
 import { TokiScreen, AutomationsScreen } from './TokiScreen';
 import { OverviewScreen } from './OverviewScreen';
+import { HomeDash } from './HomeDash';
 import { ForecastScreen } from './ForecastScreen';
 import { currentTokiMonth, deriveAutoTasks, forecastCellsFromRows } from '../../../lib/planning/autoTasks';
 import JrlScreen from './JrlScreen';
@@ -15,7 +16,7 @@ import '../jrl.css';
 import '../cockpit.css';
 
 export default function App({ role, areas, client, fixture = false }) {
-  const [area, setArea] = useState(areas.includes('toki') ? 'toki' : areas[0]);
+  const [area, setArea] = useState('home');
   const [tokiView, setTokiView] = useState('toki');
   const [collapsed, setCollapsed] = useState(false);
   const [status, setStatus] = useState(null);
@@ -347,6 +348,17 @@ export default function App({ role, areas, client, fixture = false }) {
   }
 
   const who = role === 'admin' ? 'Jack' : (client || role);
+  if (area === 'home') {
+    return (
+      <HomeDash
+        who={who}
+        entries={jrl?.body?.entries || []}
+        details={details}
+        onAutomations={() => setArea('automations')}
+        onForecastSheet={() => setArea('forecast')}
+      />
+    );
+  }
   const hello = greeting();
   const subtitle = area === 'jrl'
     ? 'Personal pots and the ledger. A gap stays a gap.'
